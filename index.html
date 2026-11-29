@@ -243,6 +243,11 @@ html{background:var(--navy)}
 .jb-save{border:1.5px solid var(--alice);color:var(--alice)}
 .jb-sec{border-top:1px solid #eee;padding-top:12px;margin-top:12px;font-size:15px;color:#333}
 .jb-sec b{color:var(--ink);font-size:16px}.jb-sec p{margin:6px 0 0}.jb-sec ul{margin:6px 0 0;padding-left:20px}
+/* ---------- the magnifying glass opens into the job posting ---------- */
+.lens-scene.live{height:320vh;margin-top:6vh}
+.lens-scene.live .lens-sticky{position:sticky;top:0;height:100vh;overflow:hidden}
+.lens-scene.live .ending-pair{position:absolute;left:0;right:0;top:52px;bottom:0;margin:0 auto;align-content:center}
+.lens-scene.live .jobapp{position:absolute;margin:0;transform-origin:50% 50%;will-change:transform,clip-path,opacity}
 #job-ai{background:linear-gradient(transparent 0, transparent 0);transition:background 1.2s}
 #job-ai.lit{background:var(--hope-light)}
 @media (max-width:860px){ .ma-main{grid-template-columns:1fr} .ma-folders,.ma-list{display:none} }
@@ -476,10 +481,12 @@ html{background:var(--navy)}
 </section>
 
 <!-- ================= MORNING: ending ================= -->
-<section class="ending-pair" id="ending">
+<section class="lens-scene" id="ending">
+<div class="lens-sticky">
+<div class="ending-pair">
   <img class="ep-art" src="img/Alice/alice-search.svg" alt="Illustration of a young woman searching with a large magnifying glass">
   <p class="ending-line">She closed her inbox, and <em>opened something else.</em></p>
-</section>
+</div>
 <div class="jobapp" id="job">
   <div class="jb-top"><span class="jb-brand">Jobs</span><span class="jb-search">Data analyst · Toronto, ON</span><span class="jb-me">A</span></div>
   <div class="jb-card">
@@ -497,6 +504,8 @@ html{background:var(--navy)}
           <li><mark class="hope" id="job-ai">Experience using AI tools to speed up analysis and support decisions</mark></li></ul></div>
   </div>
 </div>
+</div>
+</section>
 <section class="prose">
   <p>It wasn't that she wasn't good enough, or that she chose the wrong field. The door is opening more slowly for almost everyone her age, and more people are waiting at it.</p>
   <p>No one can promise her next application will succeed. But this time, she knows where to push.</p>
@@ -1137,8 +1146,64 @@ addEventListener("scroll", () => {
 document.querySelectorAll(".topnav ul a").forEach(a => a.addEventListener("click", () => document.querySelector(".topnav ul").classList.remove("open")));
 
 // Panel 9: the AI line in the job posting lights up gold when it comes into view
-new IntersectionObserver(([e]) => { if(e.isIntersecting) document.getElementById("job-ai").classList.add("lit"); }, {threshold:1})
-  .observe(document.getElementById("job-ai"));
+// ---- ending: scroll through Alice's magnifying glass into the job posting ----
+(function(){
+  const scene = document.getElementById("ending"), sticky = scene.querySelector(".lens-sticky"),
+        art = scene.querySelector(".ep-art"), line = scene.querySelector(".ending-line"),
+        job = document.getElementById("job"), aiLine = document.getElementById("job-ai");
+  const LENS = {x:455.98/960, y:196.95/769.84, r:139.1/960};   // inner circle of the lens, as a share of the illustration's size
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let geo = null;
+  const clamp = v => Math.max(0, Math.min(1, v)), ease = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+
+  function layout(){
+    const live = innerWidth >= 860 && innerHeight >= 560 && !reduce;
+    scene.classList.toggle("live", live);
+    art.style.transform = line.style.opacity = art.style.opacity = "";
+    job.style.cssText = "";
+    if(!live){ geo = null; aiLine.classList.add("lit"); return; }
+    // final place of the job posting: centred below the top bar, scaled down if the screen is short
+    const W = Math.min(760, innerWidth - 48);
+    job.style.width = W + "px";
+    const H = job.offsetHeight, avail = innerHeight - 52 - 40, fit = Math.min(1, avail / H);
+    const fx = innerWidth/2, fy = 52 + (innerHeight - 52)/2;
+    job.style.left = (fx - W/2) + "px"; job.style.top = (fy - H/2) + "px";
+    // the lens, measured before any transform
+    const sr = sticky.getBoundingClientRect(), ar = art.getBoundingClientRect();
+    const lx = ar.left - sr.left + LENS.x*ar.width, ly = ar.top - sr.top + LENS.y*ar.height, R = LENS.r*ar.width;
+    const half = Math.hypot(W, H)/2;          // clip radius that shows the whole posting
+    const s0 = R / (H/2);                      // start: the posting fills the lens top to bottom, cropped to a circle
+    geo = {lx, ly, R, fx, fy, fit, s0, half, H};
+    art.style.transformOrigin = `${LENS.x*100}% ${LENS.y*100}%`;
+    update();
+  }
+
+  function update(){
+    if(!geo) return;
+    const r = scene.getBoundingClientRect(), total = scene.offsetHeight - innerHeight;
+    const p = clamp(-r.top / total);                         // 0 → 1 through the scene
+    const e = ease(clamp((p - 0.18) / 0.6));                 // hold, zoom, hold
+    const {lx, ly, fx, fy, fit, s0} = geo;
+    const k = 1 + (fit/s0 - 1) * e;                          // camera zoom: lens grows until the posting is full size
+    const cx = lx + (fx - lx) * e, cy = ly + (fy - ly) * e;  // lens glides to the centre of the screen
+    art.style.transform = `translate(${(fx - lx)*e}px, ${(fy - ly)*e}px) scale(${k})`;
+    art.style.opacity = 1 - clamp((e - 0.55) / 0.35);
+    line.style.opacity = 1 - clamp(e / 0.1);
+    const sc = s0 * k;                                       // posting scale, locked to the lens
+    job.style.transform = `translate(${cx - fx}px, ${cy - fy}px) scale(${sc})`;
+    job.style.opacity = clamp(p / 0.12);
+    // seen through the lens: clipped to the lens circle (radius R/s0 = H/2 in the posting's own units),
+    // then the circle opens up to show the whole posting as the lens fades away
+    const rc = geo.H/2 + (geo.half - geo.H/2) * clamp((e - 0.6) / 0.4);
+    job.style.clipPath = e >= 1 ? "none" : `circle(${rc}px at 50% 50%)`;
+    job.style.boxShadow = e >= 1 ? "" : "none";
+    job.style.borderRadius = e >= 1 ? "" : "0";
+    aiLine.classList.toggle("lit", p > 0.84);
+  }
+  addEventListener("scroll", update, {passive:true});
+  addEventListener("resize", layout);
+  if(art.complete) layout(); else art.addEventListener("load", layout);
+})();
 
 // Real voices: each clipping fades up as it enters the screen
 const vObs = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting) e.target.classList.add("in"); }), {threshold:0.25});
