@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Door Opens Slower — AI and the first job in Ontario</title>
+<!-- ONE typeface for every piece of text on the page (headlines, body, charts, labels) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;0,900;1,400;1,700&display=swap" rel="stylesheet">
+<script src="lib/d3.min.js"></script>
+<!-- Leaflet for the map (basemap tiles need internet) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* =====================================================================
+   DESIGN TOKENS
+   Colour rules (Datawrapper colour guide + ColorBrewer, course resources):
+   - grey carries context, colour carries the story
+   - only 2 story colours, each with ONE meaning across every chart:
+       blue #0a66c2 = work & AI, Alice's situation      gold = the "AI-as-helper" door (light through the door)
+   - blue + gold sit on the blue-yellow axis, safe for red-green colour blindness
+   To try another palette, change only the 6 hex codes on the --alice / --hope lines.
+   ===================================================================== */
+:root{
+  --font: "Lato", "Helvetica Neue", Arial, sans-serif;
+  --ink:#14233a; --body:#2f3846; --muted:#6c7380; --rule:#dfe3e8; --grid:#e8ebef; --page:#ffffff;
+  --alice:#0a66c2; --alice-light:#a9c9ec; --alice-tint:#e6f0fa;
+  --hope:#f0b323; --hope-text:#8f6a00; --hope-light:#fbe7b0;
+  --context:#b8b8b8; --context-dark:#8a8a8a; --empty:#e3e6ea;
+}
+*{box-sizing:border-box}
+html,body,button,input,svg text{font-family:var(--font)}
+body{margin:0;background:var(--page);color:var(--body);font-size:21px;line-height:1.6;font-weight:400}
+strong{color:var(--ink);font-weight:700}
+
+/* ---------- top navigation (fixed, like the Shorthand reference) ---------- */
+.topnav{position:fixed;top:0;left:0;right:0;z-index:100;height:52px;background:#fff;border-bottom:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+.topnav .brand{font-size:16px;font-weight:900;color:var(--ink);text-decoration:none;white-space:nowrap}
+.topnav ul{list-style:none;display:flex;gap:22px;margin:0;padding:0}
+.topnav a.sec{font-size:15px;font-weight:700;color:var(--muted);text-decoration:none;transition:color .2s}
+.topnav a.sec:hover,.topnav a.sec.on{color:var(--alice)}
+.topnav .menu{display:none;border:0;background:none;font-size:22px;cursor:pointer;color:var(--ink)}
+.progress{position:absolute;left:0;bottom:-1px;height:3px;width:0;background:var(--alice)}
+section[id],div[id]{scroll-margin-top:60px}
+
+/* ---------- cover: full-bleed photo, title on a navy veil (like the Shorthand reference) ---------- */
+:root{--navy:#0b1f3a}
+.hero{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:52px 24px 0;
+      background:url(img/door-hero.jpg) 62% 45%/cover no-repeat;color:#fff}
+.hero{padding-bottom:6vh}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(11,31,58,0) 55%,var(--navy) 100%),radial-gradient(ellipse 60% 55% at 50% 45%,rgba(11,31,58,.80) 0%,rgba(11,31,58,.55) 60%,rgba(11,31,58,.35) 100%)}
+/* one page: navy at the top (night) fades to white, and back to navy at the very end */
+.sheet{display:block}
+.endzone{margin-top:8vh;padding-top:30vh;background:linear-gradient(to bottom,var(--page) 0,var(--navy) 30vh,var(--navy) 100%)}
+.endzone .endnote{border-top:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.72)}
+.endzone .endnote h3{color:#fff}
+.endzone .endnote a{color:#9cc3ee}
+html{background:var(--navy)}
+.hero-text{position:relative;max-width:760px}
+.kicker{font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--hope);margin:0 0 18px}
+.hero h1{font-size:clamp(44px,6.4vw,82px);line-height:1.04;font-weight:900;color:#fff;margin:0 0 22px;text-shadow:0 2px 24px rgba(0,0,0,.25)}
+.dek{font-size:clamp(19px,1.8vw,25px);line-height:1.45;font-weight:300;color:rgba(255,255,255,.9);margin:0 auto 30px;max-width:620px}
+.byline{font-size:17px;font-weight:700;color:#fff;margin:0}
+.credit{position:absolute;right:16px;bottom:10px;font-size:12px;color:rgba(255,255,255,.7);margin:0}
+
+
+/* ---------- a real voice ---------- */
+.quote{max-width:700px;margin:0 auto;padding:10vh 24px;text-align:center}
+.quote p{font-size:clamp(26px,3vw,36px);line-height:1.3;font-weight:700;font-style:italic;color:var(--ink);margin:0 0 18px}
+.quote cite{font-style:normal;font-size:15px;color:var(--muted)}
+.quote cite b{color:var(--ink)}
+
+/* ---------- map ---------- */
+#map{width:100%;height:72vh;border:1px solid var(--rule);background:#f2f4f7}
+.city-lbl{background:none;border:0;box-shadow:none;font-family:var(--font);font-size:14px;font-weight:900;color:var(--ink);padding:0;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.city-lbl:before{display:none}
+.leaflet-container{font-family:var(--font)}
+
+/* ---------- ending line ---------- */
+.ending-line{max-width:760px;margin:0 auto;padding:16vh 24px 4vh;text-align:center;font-size:clamp(30px,3.6vw,44px);font-weight:900;line-height:1.2;color:var(--ink)}
+.ending-line em{font-style:normal;color:var(--hope-text)}
+
+/* ---------- night to day: navy from the cover fades into the page colour ---------- */
+/* one page colour from top to bottom (white), like NYT/SCMP; only the cover photo is dark */
+.night{background:linear-gradient(to bottom,var(--navy) 0%,var(--navy) 18%,#5d6f88 42%,var(--page) 78%);padding-bottom:6vh}
+.night .prose p{color:#fff;font-size:24px;text-align:center}
+.night .prose{padding:14vh 20px 8vh}
+
+/* ---------- nav: chapters live in a menu on every screen size ---------- */
+.topnav .menu{display:block}
+.topnav ul{display:none;position:absolute;top:52px;right:16px;min-width:260px;flex-direction:column;gap:0;background:#fff;border:1px solid var(--rule);box-shadow:0 14px 40px rgba(20,35,58,.14);padding:8px 0}
+.topnav ul.open{display:flex}
+.topnav ul li a{display:block;padding:10px 22px}
+
+/* ---------- Alice, introduced with her illustration ---------- */
+.alice-intro{max-width:980px;margin:4vh auto 0;padding:0 24px;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.ai-text p{font-size:22px;margin:0 0 1em}
+.ai-art{width:100%;max-width:420px;justify-self:center}
+.ending-pair{max-width:980px;margin:14vh auto 0;padding:0 24px;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.ep-art{width:100%;max-width:380px;justify-self:center}
+.ending-pair .ending-line{padding:0;text-align:left}
+@media (max-width:860px){ .alice-intro,.ending-pair{grid-template-columns:1fr;gap:20px} .ai-art,.ep-art{max-width:300px} }
+
+/* ---------- location breadcrumb on every chart: CANADA ▸ ONTARIO ▸ TORONTO ---------- */
+.geo{display:block;margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#6c7380}
+.geo b{color:var(--ink);font-weight:900}
+.geo i{font-style:normal;margin:0 6px;color:#a3acb9}
+.bridge{text-align:center}
+.bridge p{font-size:24px;line-height:1.5;color:var(--ink)}
+.bridge p:last-child{font-weight:700}
+
+/* ---------- geography ledes (no longer used) ---------- */
+.lede{max-width:820px;margin:16vh auto 4vh;padding:0 24px;text-align:center}
+.lede span{display:inline-block;font-size:clamp(26px,3vw,36px);font-weight:900;color:var(--ink);border-bottom:4px solid var(--alice);padding-bottom:8px}
+
+/* ---------- real voices: news clippings + the quote, enlarged ---------- */
+.voices-intro{max-width:660px;margin:0 auto;padding:4vh 20px 0;text-align:center;font-size:24px;font-weight:700;color:var(--ink)}
+.voice{max-width:1120px;margin:12vh auto;padding:0 24px;display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;opacity:0;transform:translateY(30px);transition:opacity .8s, transform .8s}
+.voice.in{opacity:1;transform:none}
+.voice.flip .clip{order:2}
+.clip{display:block}
+.clip img{display:block;width:100%;background:#fff;border:1px solid #d9dee5;box-shadow:0 20px 50px rgba(20,35,58,.16);transform:rotate(-1.2deg);transition:transform .4s}
+.voice.flip .clip img{transform:rotate(1.2deg)}
+.clip:hover img{transform:rotate(0) scale(1.01)}
+.vq .count{font-size:clamp(48px,5vw,72px);font-weight:900;color:var(--alice);line-height:1;margin:0}
+.vq .count small{display:block;font-size:15px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.vq blockquote{margin:22px 0 14px;font-size:clamp(24px,2.4vw,32px);line-height:1.3;font-weight:700;font-style:italic;color:var(--ink)}
+.vq cite{font-style:normal;font-size:15px;line-height:1.45;color:var(--muted);display:block}
+.vq cite b{color:var(--ink)}
+@media (max-width:860px){ .voice{grid-template-columns:1fr;gap:24px;margin:8vh auto} .voice.flip .clip{order:0} }
+
+/* ---------- prose column: NYT body width ~600px ---------- */
+.prose{max-width:660px;margin:0 auto;padding:6vh 20px}
+/* pull statement: the story's two big conclusions, set large between charts */
+.pull{max-width:900px;margin:0 auto;padding:20vh 24px;text-align:center;font-size:clamp(30px,3.8vw,46px);line-height:1.25;font-weight:900;color:var(--ink)}
+.pull:before{content:"";display:block;width:56px;height:4px;background:var(--alice);margin:0 auto 32px}
+.pull em{font-style:normal;color:var(--alice)}
+.pull.hope em{color:var(--hope-text)}
+.prose p{margin:0 0 1.2em}
+
+/* ---------- UI mock-ups (email, job posting) ---------- */
+.ui{max-width:600px;margin:5vh auto;border:1px solid var(--rule);border-radius:8px;box-shadow:0 14px 40px rgba(0,0,0,.07);overflow:hidden;transition:opacity .9s, filter .9s;font-size:18px;line-height:1.55}
+.ui.dim{opacity:.22;filter:grayscale(1)}
+.ui .bar{background:#f6f6f6;padding:11px 18px;font-size:14px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--rule)}
+.ui .body{padding:22px 24px}
+.ui mark{background:var(--alice-tint);color:var(--ink);padding:1px 3px}
+.ui mark.hope{background:var(--hope-light)}
+
+/* ---------- vertical scrollytelling (NYT pattern: full-width sticky graphic, narrow cards scroll over it) ---------- */
+.scrolly{position:relative;margin:4vh 0}
+/* wide screens: chart on the left, cards in their own lane on the right, so cards never cover data */
+.scrolly .graphic{position:sticky;top:0;height:100vh;display:flex;align-items:center;justify-content:flex-start;padding:52px 20px 0 max(20px,calc(50vw - 600px))}
+.scrolly .graphic > .chart{width:100%;max-width:min(780px,calc(100vw - 440px))}
+.scrolly .steps{position:relative;z-index:2;margin-top:-100vh;pointer-events:none}
+.step{min-height:100vh;display:flex;align-items:center;justify-content:flex-end;padding:0 max(20px,calc(50vw - 600px))}
+.step .card{pointer-events:auto;max-width:360px;background:rgba(255,255,255,.97);border:1px solid var(--rule);box-shadow:0 6px 24px rgba(0,0,0,.06);padding:22px 26px;font-size:20px;line-height:1.5}
+.step .card small{display:block;margin-top:10px;font-size:14px;line-height:1.45;color:var(--muted)}
+/* conclusions stand out: heavy weight + a highlighter stroke in the story colour */
+.step .card strong,.hs-text strong{font-weight:900;color:var(--ink);background:linear-gradient(transparent 60%, var(--alice-tint) 60%)}
+
+/* ---------- horizontal scrollytelling: vertical scroll moves panels sideways ---------- */
+.hscroll{position:relative;height:340vh}
+.hs-sticky{position:sticky;top:0;height:100vh;padding-top:52px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 6%,#000 94%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 6%,#000 94%,transparent 100%)}
+.hs-track{display:flex;will-change:transform}
+.hs-panel{flex:0 0 100%;display:flex;align-items:center;justify-content:center;gap:48px;padding:0 6vw}
+.hs-year{font-size:clamp(56px,9vw,104px);font-weight:800;color:var(--ink);line-height:1;margin:0}
+.hs-text{max-width:380px;font-size:20px}
+.hs-dots{display:flex;gap:10px;justify-content:center;margin-top:28px}
+.hs-dots i{width:9px;height:9px;border-radius:50%;background:var(--rule);transition:background .3s}
+.hs-dots i.on{background:var(--ink)}
+
+/* ---------- chart typography (NYT: bold left title, light subtitle, small grey source) ---------- */
+.c-title{font-size:21px;font-weight:900;color:var(--ink);margin:0 0 4px}
+.c-sub{font-size:16px;color:var(--muted);margin:0 0 12px}
+.c-source{font-size:13px;color:var(--muted);margin:10px 0 0}
+.chart > svg{display:block;width:100%;height:auto;overflow:visible}
+.axis text{font-size:15px;fill:var(--muted)}
+.axis .tick line{stroke:var(--ink)}
+.grid text{font-size:15px;fill:var(--muted)}
+.lbl{font-size:16px;font-weight:700}
+.anno{opacity:0;transition:opacity .5s}
+.anno.show{opacity:1}
+
+/* view toggle (reader-controlled zoom) */
+.toggle{display:inline-flex;border:1px solid var(--ink);border-radius:999px;overflow:hidden;margin:0 0 10px;opacity:0;transition:opacity .4s;pointer-events:none}
+.toggle.show{opacity:1;pointer-events:auto}
+.toggle button{border:0;background:#fff;padding:7px 16px;font-size:15px;font-weight:600;cursor:pointer;color:var(--ink)}
+.toggle button.on{background:var(--ink);color:#fff}
+
+/* hover tooltip */
+.tip{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--rule);box-shadow:0 4px 14px rgba(0,0,0,.1);padding:9px 12px;font-size:15px;line-height:1.45;opacity:0;transition:opacity .15s;z-index:50}
+.tip b{font-weight:700;color:var(--ink)}
+
+.placeholder{width:100%;max-width:880px;height:60vh;border:1.5px dashed var(--context);display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;color:var(--muted);padding:20px}
+
+
+/* ---------- generic mail client mock-up ---------- */
+.mailapp{max-width:980px;margin:6vh auto;border:1px solid #d9d9d9;border-radius:10px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.12);background:#fff;font-size:15px;line-height:1.45;transition:opacity .9s, filter .9s}
+.mailapp.dim{opacity:.22;filter:grayscale(1)}
+.ma-top{display:flex;align-items:center;gap:16px;height:44px;padding:0 16px;background:var(--alice);color:#fff}
+.ma-dots i{display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.55);margin-right:6px}
+.ma-search{flex:1;max-width:420px;background:rgba(255,255,255,.18);border-radius:6px;padding:5px 12px;font-size:13px;color:rgba(255,255,255,.85)}
+.ma-me,.jb-me{margin-left:auto;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--alice);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px}
+.ma-main{display:grid;grid-template-columns:150px 270px 1fr;min-height:400px}
+.ma-folders{background:#f7f7f7;border-right:1px solid #e6e6e6;padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.ma-new{font-family:var(--font);background:var(--alice);color:#fff;border:0;border-radius:6px;padding:8px 10px;font-size:13px;font-weight:700;margin-bottom:10px}
+.ma-folders a{padding:6px 10px;border-radius:5px;font-size:14px;color:#444;display:flex;justify-content:space-between}
+.ma-folders a.on{background:var(--alice-tint);color:var(--ink);font-weight:700}
+.ma-list{border-right:1px solid #e6e6e6;overflow:hidden}
+.ma-item{display:grid;grid-template-columns:1fr auto;padding:10px 14px;border-bottom:1px solid #eee;border-left:3px solid transparent}
+.ma-item.on{background:var(--alice-tint);border-left-color:var(--alice)}
+.ma-from{font-size:14px;color:#333}.ma-item.unread .ma-from{font-weight:900;color:var(--ink)}
+.ma-time{font-size:12px;color:var(--muted)}
+.ma-subj{grid-column:1/-1;font-size:13px;color:#333}.ma-item.unread .ma-subj{color:var(--alice);font-weight:700}
+.ma-prev{grid-column:1/-1;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ma-read{padding:20px 26px}
+.ma-read h4{margin:0 0 14px;font-size:20px;font-weight:700;color:var(--ink)}
+.ma-sender{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
+.ma-sender b{color:var(--ink);font-size:14px}
+.ma-avatar,.jb-logo{width:40px;height:40px;border-radius:50%;background:#5c6b7a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;flex:0 0 auto}
+.ma-date{margin-left:auto;font-size:12px}
+.ma-tools{display:flex;gap:18px;margin:14px 0;padding:8px 0;border-top:1px solid #eee;border-bottom:1px solid #eee;font-size:13px;color:#555}
+.ma-body{font-size:16px;color:#222}.ma-body p{margin:0 0 .9em}
+.ma-body mark,.jobapp mark{background:var(--alice-tint);color:var(--ink);padding:1px 3px}
+/* ---------- generic job board mock-up ---------- */
+.jobapp{max-width:760px;margin:6vh auto;border:1px solid #d9d9d9;border-radius:10px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.12);background:#f3f2ef;font-size:15px;line-height:1.5}
+.jb-top{display:flex;align-items:center;gap:16px;height:48px;padding:0 18px;background:#fff;border-bottom:1px solid #e0e0e0}
+.jb-brand{font-weight:900;color:var(--alice);font-size:18px}
+.jb-search{background:#eef3f8;border-radius:4px;padding:5px 12px;font-size:13px;color:#555;min-width:260px}
+.jb-me{background:var(--alice);color:#fff}
+.jb-card{background:#fff;margin:16px;border-radius:8px;border:1px solid #e0e0e0;padding:22px 24px}
+.jb-head{display:flex;gap:14px;align-items:flex-start}
+.jb-logo{border-radius:8px;width:56px;height:56px;background:#1d3b53;font-size:18px}
+.jb-co{font-size:14px;color:#333}
+.jb-card h4{margin:2px 0 4px;font-size:24px;font-weight:900;color:var(--ink);line-height:1.2}
+.jb-meta{font-size:14px;color:var(--muted)}
+.jb-chips{display:flex;gap:8px;margin:14px 0}
+.jb-chips span{background:#eef3f8;color:#333;font-size:13px;font-weight:700;padding:4px 10px;border-radius:4px}
+.jb-btns{display:flex;gap:10px;margin-bottom:16px}
+.jb-apply,.jb-save{border-radius:999px;padding:7px 22px;font-weight:700;font-size:15px}
+.jb-apply{background:var(--alice);color:#fff}
+.jb-save{border:1.5px solid var(--alice);color:var(--alice)}
+.jb-sec{border-top:1px solid #eee;padding-top:12px;margin-top:12px;font-size:15px;color:#333}
+.jb-sec b{color:var(--ink);font-size:16px}.jb-sec p{margin:6px 0 0}.jb-sec ul{margin:6px 0 0;padding-left:20px}
+#job-ai{background:linear-gradient(transparent 0, transparent 0);transition:background 1.2s}
+#job-ai.lit{background:var(--hope-light)}
+@media (max-width:860px){ .ma-main{grid-template-columns:1fr} .ma-folders,.ma-list{display:none} }
+
+/* ---------- end matter ---------- */
+.endnote{max-width:660px;margin:0 auto;padding:6vh 20px 12vh;border-top:1px solid var(--rule);font-size:16px;color:var(--muted);line-height:1.55}
+.endnote h3{font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin:2.2em 0 .6em}
+.endnote li{margin-bottom:5px}
+.endnote a{color:var(--alice)}
+
+@media (max-width:1100px){
+  .topnav .menu{display:block}
+  .topnav ul{display:none;position:absolute;top:52px;right:0;left:0;background:#fff;flex-direction:column;gap:0;border-bottom:1px solid var(--rule)}
+  .topnav ul.open{display:flex}
+  .topnav ul li a{display:block;padding:12px 24px}
+}
+@media (max-width:1000px){
+  .scrolly .graphic{justify-content:center;padding:0 20px}
+  .scrolly .graphic > .chart{max-width:880px}
+}
+@media (max-width:760px){
+  body{font-size:19px}
+  .step .card{font-size:18px}
+  .step{justify-content:center}
+  .step .card{max-width:none}
+  .hs-panel{flex-direction:column;gap:18px}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= TOP NAVIGATION: title + progress, chapters in a menu ================= -->
+<nav class="topnav">
+  <a class="brand" href="#top">The Door Opens Slower</a>
+  <button class="menu" aria-label="Chapters" onclick="document.querySelector('.topnav ul').classList.toggle('open')">☰</button>
+  <ul>
+    <li><a class="sec" href="#rejection">9:47 PM</a></li>
+    <li><a class="sec" href="#many">One of many</a></li>
+    <li><a class="sec" href="#competition">Too many, too few</a></li>
+    <li><a class="sec" href="#funnel">Closer to home</a></li>
+    <li><a class="sec" href="#where">Her city</a></li>
+    <li><a class="sec" href="#adoption">A new coworker</a></li>
+    <li><a class="sec" href="#reveal">The long view</a></li>
+    <li><a class="sec" href="#door">Who gets in</a></li>
+    <li><a class="sec" href="#doors">Which way in</a></li>
+    <li><a class="sec" href="#ending">Morning</a></li>
+    <li><a class="sec" href="#sources">About this story</a></li>
+  </ul>
+  <div class="progress" id="progress"></div>
+</nav>
+
+<!-- ================= HEADLINE (first screen: title only) ================= -->
+<header class="hero" id="top" role="img" aria-label="A closed navy-blue double door with a brass handle">
+  <div class="hero-text">
+    <p class="kicker">AI and the first job</p>
+    <h1>The Door Opens Slower</h1>
+    <p class="dek">Everyone blames artificial intelligence for the vanishing entry-level job. The data tells a more complicated story, and a more useful one.</p>
+    <p class="byline">By Jiawei He</p>
+  </div>
+  <p class="credit">Photo: Dim Gunger / Unsplash</p>
+</header>
+
+
+<!-- ================= PANEL 1: the rejection ================= -->
+<main class="sheet">
+<div class="night">
+<section class="prose" id="rejection">
+  <p>One evening in November 2026, Alice refreshed her inbox.</p>
+</section>
+<!-- Generic desktop mail client (no real product's logo or branding; company names are fictional) -->
+<div class="mailapp" id="mail">
+  <div class="ma-top"><span class="ma-dots"><i></i><i></i><i></i></span><span class="ma-search">Search mail</span><span class="ma-me">A</span></div>
+  <div class="ma-main">
+    <aside class="ma-folders">
+      <button class="ma-new">New message</button>
+      <a class="on">Inbox <b>3</b></a><a>Sent</a><a>Drafts</a><a>Archive</a><a>Job search</a>
+    </aside>
+    <div class="ma-list">
+      <div class="ma-item unread on"><span class="ma-from">Harbourline Financial</span><span class="ma-time">9:47 PM</span><span class="ma-subj">Update on your application: Data Analyst</span><span class="ma-prev">We appreciate the time and energy you…</span></div>
+      <div class="ma-item unread"><span class="ma-from">Northwind Analytics</span><span class="ma-time">Mon</span><span class="ma-subj">Your application status</span><span class="ma-prev">Thank you for your interest in…</span></div>
+      <div class="ma-item unread"><span class="ma-from">Cedar Mutual Insurance</span><span class="ma-time">Nov 12</span><span class="ma-subj">Junior Business Analyst</span><span class="ma-prev">After reviewing your application…</span></div>
+      <div class="ma-item"><span class="ma-from">Lakeview Health</span><span class="ma-time">Nov 3</span><span class="ma-subj">Thank you for applying</span><span class="ma-prev">We received a large number of…</span></div>
+    </div>
+    <article class="ma-read">
+      <h4>Update on your application: Data Analyst</h4>
+      <div class="ma-sender"><span class="ma-avatar">HF</span><div><b>Harbourline Financial · Talent Acquisition</b><br><span>careers@harbourline.example · To: Alice</span></div><span class="ma-date">Wed 11/18/2026 9:47 PM</span></div>
+      <div class="ma-tools"><span>↩ Reply</span><span>↪ Forward</span><span>🗑 Delete</span></div>
+      <div class="ma-body">
+        <p>Dear Alice,</p>
+        <p>We appreciate the time and energy you invested in the recruitment process. After careful consideration, <mark>we will not be moving forward with your application</mark> for the Data Analyst position.</p>
+        <p>We encourage you to apply for future openings that match your experience.</p>
+        <p>Kind regards,<br>Talent Acquisition Team</p>
+      </div>
+    </article>
+  </div>
+</div>
+</div>
+<!-- ================= ALICE: who she is (with her illustration) ================= -->
+<section class="alice-intro">
+  <div class="ai-text">
+    <p>Another rejection. Alice is 24. She has just finished a master's degree in data analytics and lives in Toronto.</p>
+    <p>Her biggest fear is simple: <strong>too many people, not enough jobs.</strong></p>
+  </div>
+  <img class="ai-art" src="img/Alice/alice-desk.svg" alt="Illustration of a young woman working at a laptop">
+</section>
+<section class="prose">
+  <p>Young people across Canada are leaving school for the toughest job market in years, and artificial intelligence gets much of the blame. This story follows the data from the whole country, to Ontario, to Alice's own city, to find out what is really standing between new graduates and their first job.</p>
+  <p>Is Alice right? And is AI the reason?</p>
+</section>
+
+<!-- ================= REAL VOICES (Alice is made up; they are not) ================= -->
+<p class="voices-intro">Alice is not one real person. She is a composite of graduates like me and my classmates. The people below are real.</p>
+<div class="voice">
+  <a class="clip" href="https://www.cbc.ca/news/canada/calgary/tough-job-market-for-young-canadians-9.7163501" target="_blank" rel="noopener"><img src="img/press/cbc-angeles.jpg" alt="Screenshot of the news article; text blurred except the quoted passage"></a>
+  <div class="vq"><p class="count">100+<small>applications</small></p>
+    <blockquote>“I’ve applied for over 100 companies and so far I haven’t found any even for an interview.”</blockquote>
+    <cite><b>Jay-Owen Angeles</b>, recent graduate, at a youth job fair in Calgary. CBC News, April 2026</cite></div>
+</div>
+<div class="voice flip">
+  <a class="clip" href="https://www.cbc.ca/news/business/youth-unemployment-rate-1.7549979" target="_blank" rel="noopener"><img src="img/press/cbc-varnacumaaran.jpg" alt="Screenshot of the news article; text blurred except the quoted passage"></a>
+  <div class="vq"><p class="count">400–500<small>applications</small></p>
+    <blockquote>“It is disheartening.”</blockquote>
+    <cite><b>Thivian Varnacumaaran</b>, final-year electrical engineering student, York University. CBC News, June 2025</cite></div>
+</div>
+<div class="voice">
+  <a class="clip" href="https://www.cbc.ca/radio/thecurrent/youth-unemployment-generational-tensions-9.6933459" target="_blank" rel="noopener"><img src="img/press/cbc-rasheed.jpg" alt="Screenshot of the news article; text blurred except the quoted passage"></a>
+  <div class="vq"><p class="count">1,100<small>applications, about a dozen replies</small></p>
+    <blockquote>“It seems like all the doors are just closed.”</blockquote>
+    <cite><b>Sami Rasheed</b>, University of Toronto business graduate. CBC Radio, <i>The Current</i>, October 2025</cite></div>
+</div>
+
+
+<!-- ================= ONE OF MANY: from Alice to all of us ================= -->
+<section class="scrolly" id="many">
+  <div class="graphic"><div class="chart" id="chart-many"></div></div>
+  <div class="steps">
+    <div class="step" data-step="0"><div class="card">Alice is one person.</div></div>
+    <div class="step" data-step="1"><div class="card">Across Canada, <strong>424,100</strong> young people aged 15 to 24 want a job and cannot find one. Each dot is 1,000 of them.</div></div>
+    <div class="step" data-step="2"><div class="card"><strong>192,600</strong> of them live in Ontario. That is 45 percent of the country's unemployed young people, though Ontario has only 39 percent of its young workers.<small>October 2026, seasonally adjusted. Source: Statistics Canada, table 14-10-0287-01.</small></div></div>
+  </div>
+</section>
+
+<!-- ================= PANEL 2: people per open job (line draws + hover) ================= -->
+<section class="scrolly" id="competition">
+  <div class="graphic"><div class="chart" id="chart-competition"></div></div>
+  <div class="steps">
+    <div class="step" data-step="0"><div class="card">Before the pandemic, Ontario had about <strong>2 unemployed people</strong> for every open job.</div></div>
+    <div class="step" data-step="1"><div class="card">Then the numbers swung wildly. After the pandemic, employers rushed to hire. By mid-2022 there was roughly <strong>one job seeker for every open seat</strong>.</div></div>
+    <div class="step" data-step="2"><div class="card">That window closed. Today <strong>3.5 people</strong> compete for every open job in Ontario. Since 2019, open jobs fell 16 percent while the number of people looking for work rose 42 percent.</div></div>
+    <div class="step" data-step="3"><div class="card">Ontario is tighter than Canada as a whole.</div></div>
+  </div>
+</section>
+
+<!-- ================= COUNTRY → PROVINCE → CITY: youth unemployment ================= -->
+<section class="scrolly" id="funnel">
+  <div class="graphic"><div class="chart" id="chart-funnel"></div></div>
+  <div class="steps">
+    <div class="step" data-step="0"><div class="card">Across Canada, youth unemployment rose from about <strong>11 to 13 percent</strong>.</div></div>
+    <div class="step" data-step="1"><div class="card">In Ontario, it climbed faster: from about 12 to <strong>15.5 percent</strong>.</div></div>
+    <div class="step" data-step="2"><div class="card">In Toronto, Alice's city, it is <strong>15.4 percent</strong>: close to 1 in 6 young people looking for work. Open jobs in the Toronto region are down 16 percent from 2019.<small>Toronto: three-month moving averages, not seasonally adjusted, so 12-month averages are compared. Sources: Statistics Canada, tables 14-10-0287-01, 14-10-0458-01, 14-10-0398-01.</small></div></div>
+  </div>
+</section>
+
+<!-- ================= MAP: where she lives ================= -->
+<section class="scrolly" id="where">
+  <div class="graphic"><div class="chart"><p class="c-title">Unemployment rate, ages 15 to 24, in Ontario's largest cities</p><p class="c-sub"><span class="geo">Ontario<i>▸</i><b>Toronto</b></span>Latest 12 months (Nov. 2025–Oct. 2026). Circle size shows the rate. Rings show the 2019 average.</p><div id="map"></div><p class="c-source">12-month averages of three-month moving averages, not seasonally adjusted. Ottawa: Ontario part. Cities where Statistics Canada suppresses youth estimates are not shown. Source: Statistics Canada, table 14-10-0458-01. Basemap © Esri, © OpenStreetMap contributors.</p></div></div>
+  <div class="steps">
+    <div class="step" data-step="0"><div class="card">It is not one city. In <strong>8 of Ontario's 9 largest cities</strong>, more than 14 in every 100 young people looking for work cannot find it.</div></div>
+    <div class="step" data-step="1"><div class="card">The rings show 2019. In 8 of 9 cities, the circle has grown since. In <strong>Kitchener-Waterloo</strong>, the rate nearly doubled, from 10.2 to 19.9 percent.</div></div>
+    <div class="step" data-step="2"><div class="card">Back to Alice's city: <strong>15.4 percent</strong> in Toronto. Just east, in <strong>Oshawa</strong>, it is 20.9 percent: more than 1 in 5, the highest of these nine cities.</div></div>
+  </div>
+</section>
+
+
+<!-- ================= BRIDGE: from "how hard" to "why" ================= -->
+<section class="prose bridge">
+  <p>Fewer open jobs. More people waiting for each one. Alice's fear is real, and it is not just hers.</p>
+  <p>So who took the seats? Ask almost anyone, and they point to the same suspect.</p>
+</section>
+
+<section class="hscroll" id="adoption">
+  <div class="hs-sticky">
+    <div class="hs-track" id="hs-track"></div>
+    <div class="hs-dots" id="hs-dots"><i></i><i></i><i></i></div>
+  </div>
+</section>
+
+<!-- ================= PANELS 5–6: the reveal (ZOOM out) ================= -->
+<section class="scrolly" id="reveal">
+  <div class="graphic"><div class="chart" id="chart-reveal"></div></div>
+  <div class="steps">
+    <div class="step" data-step="0"><div class="card">Alice studies data. After ChatGPT launched in November 2022, the hiring rate for young people in coding-intensive jobs fell from <strong>2.5 to 1.9 percent</strong>. Case closed?</div></div>
+    <div class="step" data-step="1"><div class="card">Zoom out. Hiring in these jobs had already crashed <strong>before ChatGPT existed</strong>. The 2021 peak was a pandemic tech-hiring boom, not a normal year.</div></div>
+    <div class="step" data-step="2"><div class="card">Now add the jobs AI can barely touch: construction, care work, warehouses. Since 2019, youth hiring there fell about as much. <strong>If AI is to blame, why are these doors closing too?</strong></div></div>
+  </div>
+</section>
+
+<!-- ================= PULL STATEMENT: conclusion A ================= -->
+<p class="pull">It is not her field.<br><em>Almost every door is harder to get through.</em></p>
+
+<!-- ================= PANEL 7: the door ================= -->
+<section class="scrolly" id="door">
+  <div class="graphic"><div class="chart" id="chart-door"></div></div>
+  <div class="steps">
+    <div class="step" data-step="0"><div class="card">In the jobs most exposed to AI, people are <strong>not being pushed out</strong> any faster than in other jobs.</div></div>
+    <div class="step" data-step="1"><div class="card">The change is on the other side of the door. People outside are being <strong>let in more slowly</strong>, so the line gets longer. Alice is in that line.</div></div>
+    <div class="step" data-step="2"><div class="card">Meanwhile, among large Canadian companies that use AI, <strong>68 percent</strong> have trained the people already inside, and <strong>33 percent</strong> have hired new people with AI skills. Many did both.</div></div>
+  </div>
+</section>
+
+<!-- ================= A REAL VOICE ================= -->
+<div class="quote">
+  <p>“…it may not be eliminating entire jobs right now.”</p>
+  <cite><b>Tahsin Mehdi</b>, senior research economist, Statistics Canada, speaking to The Canadian Press, November 2026</cite>
+</div>
+
+<!-- ================= PULL STATEMENT: conclusion B (the climax) ================= -->
+<p class="pull">Nobody is being pushed out faster.<br><em>The door is just opening slower.</em></p>
+
+<!-- ================= PANEL 8: three doors ================= -->
+<section class="scrolly" id="doors">
+  <div class="graphic"><div class="chart" id="chart-doors"></div></div>
+  <div class="steps">
+    <div class="step" data-step="0"><div class="card">Researchers sort jobs into three groups by how much of the work AI could touch: jobs where AI could help, jobs AI could replace, and jobs AI barely touches. Think of them as three doors. Alice's field, data analysis, stands in front of the <strong>second door</strong>.</div></div>
+    <div class="step" data-step="1"><div class="card">But her degree puts her close to the first. Among workers with a graduate degree, <strong>58 in 100</strong> work behind it: jobs where AI is expected to help with the work rather than do it.</div></div>
+    <div class="step" data-step="2"><div class="card">Is that door opening? For young workers, hiring behind the first two doors is <strong>close to its 2019 level</strong>. Behind the third, the door AI barely touches, it is down 19 percent.</div></div>
+    <div class="step" data-step="3"><div class="card">Alice's own corner of the second door, coding-intensive jobs, is <strong>down about 19 percent</strong> too.</div></div>
+    <div class="step" data-step="4"><div class="card">What sets the first door apart is who is already inside: <strong>57 percent</strong> of workers aged 25 to 54 there use generative AI, but only 39 percent of those under 25.</div></div>
+    <div class="step" data-step="5"><div class="card">AI is not pushing workers out. But it is changing who gets let in. For Alice, the path the data points to is <strong>not running from AI, but getting good at it</strong>, and knocking on the doors where AI helps people decide rather than replacing them.</div></div>
+  </div>
+</section>
+
+<!-- ================= MORNING: ending ================= -->
+<section class="ending-pair" id="ending">
+  <img class="ep-art" src="img/Alice/alice-search.svg" alt="Illustration of a young woman searching with a large magnifying glass">
+  <p class="ending-line">She closed her inbox, and <em>opened something else.</em></p>
+</section>
+<div class="jobapp" id="job">
+  <div class="jb-top"><span class="jb-brand">Jobs</span><span class="jb-search">Data analyst · Toronto, ON</span><span class="jb-me">A</span></div>
+  <div class="jb-card">
+    <div class="jb-head">
+      <span class="jb-logo">BR</span>
+      <div><div class="jb-co">Bayridge Capital Group</div><h4>Data Analyst, Decision Insights</h4>
+      <div class="jb-meta">Toronto, ON · Hybrid · Posted 2 days ago</div></div>
+    </div>
+    <div class="jb-chips"><span>Full-time</span><span>Entry level</span><span>Hybrid</span></div>
+    <div class="jb-btns"><span class="jb-apply">Apply</span><span class="jb-save">Save</span></div>
+    <div class="jb-sec"><b>About the role</b><p>Work with business partners to turn data into decisions on lending and customer products.</p></div>
+    <div class="jb-sec"><b>What you'll bring</b>
+      <ul><li>SQL and Python for analysis and reporting</li>
+          <li>Clear communication with non-technical stakeholders</li>
+          <li><mark class="hope" id="job-ai">Experience using AI tools to speed up analysis and support decisions</mark></li></ul></div>
+  </div>
+</div>
+<section class="prose">
+  <p>It wasn't that she wasn't good enough, or that she chose the wrong field. The door is opening more slowly for almost everyone her age, and more people are waiting at it.</p>
+  <p>No one can promise her next application will succeed. But this time, she knows where to push.</p>
+</section>
+
+
+<!-- ================= PANEL 10: notes & sources ================= -->
+<div class="endzone">
+<footer class="endnote" id="sources">
+  <h3>About Alice</h3>
+  <p>Alice is a composite character built from published statistics. She is not a real person. The email and job posting are illustrations; the companies named in them are fictional.</p>
+  <h3>News clippings</h3>
+  <p>Screenshots of three CBC News stories listed below. Article text is blurred except for the passage quoted; each clipping links to the original story. The people quoted were named in those published reports.</p>
+  <h3>Illustrations</h3>
+  <p>Illustrations of Alice from unDraw, used under the unDraw license.</p>
+  <h3>Photos</h3>
+  <p>Cover photo by Dim Gunger on Unsplash, used under the Unsplash License.</p>
+  <h3>How I did it</h3>
+  <p>"People per open job" divides Ontario's unemployed (Labour Force Survey, seasonally adjusted, 15+) by job vacancies (Job Vacancy and Wage Survey, seasonally adjusted). Vacancy data were not collected from April to September 2020. I compare with 2019 rather than 2022, because 2022 was an unusually hot hiring market. Age groups: I use ages 15 to 24 wherever the data allow, the group closest to Alice. Hiring rates are only published for ages 15 to 29 (six-month averages, Statistics Canada). "People per open job" covers all ages, because vacancy data have no age breakdown. Comparing Canada, Ontario, Toronto and the other cities on the map, I use the 2019 average against the latest 12 months (November 2025 to October 2026), because the city series are not seasonally adjusted. The map shows the nine Ontario cities with complete youth estimates for both periods. "Hiring behind each door" compares the 2019 average with the January–August 2026 average.</p>
+  <h3>What the data can and cannot say</h3>
+  <p>The patterns in this story are signals, not proof that AI alone explains them. The pandemic, a surge in immigration, interest rates and trade tensions all shaped the job market over the same years. The data show who uses AI behind each kind of job; they cannot promise that learning AI leads to a job offer. The door diagram is an illustration of the Bank of Canada's finding, not drawn to scale. The Labour Force Survey is a sample survey: estimates for single cities and for young people carry more sampling error than provincial totals.</p>
+  <h3>Sources</h3>
+  <ul>
+    <li>Statistics Canada, tables 14-10-0287-01, 14-10-0432-01, 14-10-0458-01, 14-10-0398-01</li>
+    <li>Mehdi &amp; Frenette (2026), Hiring and job separation rates in the era of generative AI: Early evidence. Economic and Social Reports</li>
+    <li>Statistics Canada (2026), Use of AI by Canadian businesses, second quarter of 2026 (11-621-M)</li>
+    <li>Mehdi &amp; Morissette (2024), Potential occupational exposure to and complementarity with AI in Canada (11F0019M)</li>
+    <li>Statistics Canada, The Daily, July 30, 2026: use of generative AI by workers</li>
+    <li>Bank of Canada (2026), SPARKS at the Bank, article 2026-19</li>
+    <li>CBC Radio, <i>The Current</i> (Oct. 9, 2025), <a href="https://www.cbc.ca/radio/thecurrent/youth-unemployment-generational-tensions-9.6933459">Young people are struggling to find work. Older people saying ‘try harder’ isn’t helping</a></li>
+    <li>CBC News (Apr. 15, 2026), <a href="https://www.cbc.ca/news/canada/calgary/tough-job-market-for-young-canadians-9.7163501">The tough job market isn't getting any better for young Canadians</a></li>
+    <li>CBC News (Jun. 11, 2025), <a href="https://www.cbc.ca/news/business/youth-unemployment-rate-1.7549979">Gen Z is facing the worst youth unemployment rate in decades</a></li>
+  </ul>
+</footer>
+</div>
+</main>
+
+<div class="tip" id="tip"></div>
+
+<script>
+/* =====================================================================
+   DATA
+   ===================================================================== */
+// Panel 2 — unemployed people per job vacancy, monthly from Jan 2019 (null = no vacancy data)
+const RATIO = {
+  ontario:[2.07,2.1,2.28,2.23,2.02,2.04,2.27,2.21,2.17,2.18,2.22,2.26,1.92,2.15,3.44,null,null,null,null,null,null,3.51,3.52,3.77,3.88,3.63,2.75,3.2,3.21,2.43,2.03,1.91,1.81,1.54,1.59,1.42,1.73,1.37,1.22,1.21,1.2,1.14,1.13,1.26,1.27,1.33,1.42,1.4,1.44,1.49,1.57,1.56,1.72,1.79,1.92,1.93,2.13,2.3,2.2,2.4,2.34,2.53,2.79,2.88,3.03,3.15,3.11,3.52,3.41,3.41,3.76,3.77,3.75,3.55,3.79,3.85,3.95,3.94,3.96,4.04,4.03,4.12,4.0,4.06,3.72,3.93,3.9,3.99,3.48,3.43,3.55,3.54,3.51],
+  canada:[2.11,2.15,2.15,2.11,2.02,2.08,2.17,2.15,2.14,2.12,2.29,2.2,1.94,2.06,3.16,null,null,null,null,null,null,3.12,3.07,3.18,3.36,2.84,2.47,2.62,2.55,2.11,1.87,1.64,1.55,1.43,1.38,1.26,1.45,1.26,1.13,1.14,1.1,1.04,1.02,1.14,1.12,1.19,1.21,1.24,1.28,1.35,1.36,1.38,1.46,1.54,1.61,1.62,1.79,1.8,1.86,2.01,1.91,2.02,2.26,2.32,2.43,2.56,2.58,2.68,2.67,2.73,2.88,2.84,2.85,2.86,2.95,3.06,3.16,3.13,3.15,3.3,3.24,3.22,3.07,3.06,2.9,3.0,3.06,3.14,2.92,2.89,2.88,2.86,2.79]
+};
+// Panels 5–6 — youth (15–29) hiring rate, %, monthly from Jan 2019 (Mehdi & Frenette 2026)
+const HIRE = {
+  coding:[2.6,1.7,1.9,1.8,2,2.4,2.4,2.3,2.3,2,2.7,2.6,2.6,2.9,2.8,2.5,2,2,1.8,1.5,1.8,2.4,2,2.7,3.3,3.8,4,3.6,4,4,3.8,4.3,4.3,5.2,5.8,5.4,5.5,5.3,4.5,3.9,3.3,3,2.7,2.4,2.5,2.5,2.5,3,3.1,2.8,2.9,2.7,2.7,1.9,2,1.9,1.5,2.3,2,2,1.7,1.7,2,1.6,1.8,2.1,2.1,2.3,2.3,1.9,2.5,2.4,2.4,2.5,2.2,2.9,2,1.8,1.6,1.5,2,1.6,1.7,1.7,1.7,1.9,1.5,1.7,1.8,2,2,1.9],
+  untouched:[4.2,4.2,4,4.1,4.1,4.3,4.4,4.3,4.4,4.4,4.5,4.5,4.4,4.3,4.2,4.1,3.7,3.7,3.6,3.6,3.6,4,4,4.1,4.2,4.3,4.4,4.2,4.2,4.3,4.2,4.4,4.4,4.6,4.8,4.5,4.5,4.3,4.3,4,3.9,4.1,4.2,4.1,4.1,4.1,4,3.9,3.8,3.8,3.8,3.7,3.8,3.8,3.6,3.5,3.4,3.2,3.1,3,2.9,2.9,2.8,2.9,2.9,2.9,3,3.1,3.2,3.3,3.4,3.5,3.5,3.5,3.2,3.3,3.2,3.2,3.1,3.1,3.3,3.3,3.5,3.3,3.4,3.6,3.6,3.6,3.4,3.5,3.4,3.3]
+};
+const monthly = arr => arr.map((v,i)=>({date:new Date(2019,i,1), v}));
+const fmtMonth = d3.timeFormat("%b %Y");
+const tip = document.getElementById("tip");
+
+/* ---------- shared helper: where-am-I breadcrumb, e.g. geo(["Canada","Ontario"],1) ---------- */
+const geo = (levels, active) => `<span class="geo">${levels.map((l,i)=> i===active ? `<b>${l}</b>` : l).join("<i>▸</i>")}</span>`;
+
+/* ---------- shared helper: chart frame with NYT-style title/subtitle/source ---------- */
+function frame(el, title, sub, source){
+  const w = d3.select(el);
+  w.append("p").attr("class","c-title").text(title);
+  if(sub) w.append("p").attr("class","c-sub").html(sub);
+  const svg = w.append("svg");
+  w.append("p").attr("class","c-source").text(source);
+  return {wrap:w, svg};
+}
+
+/* ---------- shared helper: NYT grid — light lines, numbers sitting on the lines, no y-axis line ---------- */
+function drawGrid(svg, y, ticks, m, W, topLabel){
+  const grid = svg.append("g").attr("class","grid");
+  ticks.forEach(t=>{
+    grid.append("line").attr("x1",m.left).attr("x2",W-m.right).attr("y1",y(t)).attr("y2",y(t))
+      .attr("stroke", t===0 ? "var(--ink)" : "var(--grid)");
+    grid.append("text").attr("x",m.left).attr("y",y(t)-5).text(t===ticks.at(-1) ? topLabel : t);
+  });
+}
+
+/* ---------- shared helper: hover guide line + tooltip for line charts ---------- */
+function addHover(svg, getX, y, m, W, H, series){
+  const g = svg.append("g").style("display","none");
+  g.append("line").attr("y1",m.top).attr("y2",H-m.bottom).attr("stroke","var(--ink)").attr("stroke-dasharray","2,3");
+  const dots = series.map(s => g.append("circle").attr("r",4).attr("fill",s.css).attr("stroke","#fff").attr("stroke-width",1.5));
+  svg.append("rect").attr("x",m.left).attr("y",m.top).attr("width",W-m.left-m.right).attr("height",H-m.top-m.bottom)
+    .attr("fill","transparent")
+    .on("mousemove", ev => {
+      const x = getX(), [mx] = d3.pointer(ev);
+      const data = series[0].data;
+      const i = Math.max(0, Math.min(data.length-1, d3.bisector(p=>p.date).center(data, x.invert(mx))));
+      const date = data[i].date;
+      if(date < x.domain()[0] || date > x.domain()[1]) return;
+      g.style("display",null).select("line").attr("x1",x(date)).attr("x2",x(date));
+      let html = `<b>${fmtMonth(date)}</b>`;
+      series.forEach((s,k) => {
+        const v = s.data[i].v, show = v!=null && s.visible();
+        dots[k].style("display", show?null:"none").attr("cx",x(date)).attr("cy", v!=null?y(v):0);
+        if(show) html += `<br><span style="color:${s.css}">●</span> ${s.name}: <b>${s.fmt(v)}</b>`;
+      });
+      tip.innerHTML = html; tip.style.opacity = 1;
+      tip.style.left = (ev.clientX + 14) + "px"; tip.style.top = (ev.clientY - 10) + "px";
+    })
+    .on("mouseleave", () => { g.style("display","none"); tip.style.opacity = 0; });
+}
+
+/* =====================================================================
+   PANEL 2 — line draws itself step by step (clip-path "curtain") + hover
+   ===================================================================== */
+function chartCompetition(el){
+  const W=860, H=470, m={top:20,right:110,bottom:34,left:8};
+  const {svg} = frame(el, "Unemployed people for every open job, Ontario",
+    geo(["Canada","Ontario"],1)+"Seasonally adjusted, monthly",
+    "Note: no vacancy data for Apr.–Sep. 2020. Source: Statistics Canada, tables 14-10-0287-01 and 14-10-0432-01.");
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+  const on = monthly(RATIO.ontario), ca = monthly(RATIO.canada);
+  const x = d3.scaleTime().domain([on[0].date, on.at(-1).date]).range([m.left, W-m.right]);
+  const y = d3.scaleLinear().domain([0,4.5]).range([H-m.bottom, m.top]);       // fixed, starts at 0
+
+  drawGrid(svg, y, [0,1,2,3,4], m, W, "4 people");
+  svg.append("g").attr("class","axis").attr("transform",`translate(0,${H-m.bottom})`)
+     .call(d3.axisBottom(x).ticks(d3.timeYear.every(1)).tickFormat(d3.timeFormat("%Y")).tickSize(5))
+     .call(g=>g.select(".domain").remove());
+  // pandemic band: diagonal hatching + dashed edges so it stays visible on the grey page
+  const hatch = svg.append("defs").append("pattern").attr("id","hatch").attr("width",8).attr("height",8)
+     .attr("patternUnits","userSpaceOnUse").attr("patternTransform","rotate(45)");
+  hatch.append("rect").attr("width",8).attr("height",8).attr("fill","#e4e9f0");
+  hatch.append("line").attr("x1",0).attr("y1",0).attr("x2",0).attr("y2",8).attr("stroke","#c9d2dd").attr("stroke-width",2);
+  const px0 = x(new Date(2020,2,1)), px1 = x(new Date(2021,11,1));
+  svg.append("rect").attr("x",px0).attr("y",m.top).attr("width",px1-px0).attr("height",y(0)-m.top).attr("fill","url(#hatch)").lower();
+  [px0,px1].forEach(px => svg.append("line").attr("x1",px).attr("x2",px).attr("y1",m.top).attr("y2",y(0))
+     .attr("stroke","#9aa6b4").attr("stroke-width",1).attr("stroke-dasharray","3,3"));
+  svg.append("text").attr("x",x(new Date(2020,2,1))+6).attr("y",m.top+14).attr("font-size",14).attr("font-weight",700).attr("fill","#4a5563").text("Pandemic");
+
+  const line = d3.line().defined(d=>d.v!=null).x(d=>x(d.date)).y(d=>y(d.v)).curve(d3.curveMonotoneX);
+  const curtain = svg.append("clipPath").attr("id","cp-comp").append("rect").attr("x",0).attr("y",0).attr("height",H).attr("width",0);
+  const g = svg.append("g").attr("clip-path","url(#cp-comp)");
+  const caPath = g.append("path").datum(ca).attr("d",line).attr("fill","none").attr("stroke","var(--context)").attr("stroke-width",2).attr("opacity",0);
+  g.append("path").datum(on).attr("d",line).attr("fill","none").attr("stroke","var(--ink)").attr("stroke-width",3);
+
+  const notes = [
+    {s:0, d:new Date(2019,0,1), v:2.07, t:"2019: about 2",     dx:4,  dy:24, a:"start",  c:"var(--ink)"},
+    {s:1, d:new Date(2022,6,1), v:1.13, t:"Mid-2022: about 1", dx:0,  dy:24, a:"middle", c:"var(--ink)"},
+    {s:2, d:new Date(2026,8,1), v:3.51, t:"Ontario 3.5",       dx:10, dy:4,  a:"start",  c:"var(--ink)"},
+    {s:3, d:new Date(2026,8,1), v:2.79, t:"Canada 2.8",        dx:10, dy:4,  a:"start",  c:"var(--context-dark)"}
+  ].map(n=>{
+    const a = svg.append("g").attr("class","anno");
+    a.append("circle").attr("cx",x(n.d)).attr("cy",y(n.v)).attr("r",4.5).attr("fill",n.c).attr("stroke","#fff").attr("stroke-width",1.5);
+    a.append("text").attr("class","lbl").attr("x",x(n.d)+n.dx).attr("y",y(n.v)+n.dy).attr("text-anchor",n.a).attr("fill",n.c).text(n.t);
+    return {s:n.s, node:a};
+  });
+
+  let step = -1;
+  addHover(svg, ()=>x, y, m, W, H, [
+    {name:"Ontario", data:on, css:"#14233a", fmt:v=>v.toFixed(1), visible:()=>true},
+    {name:"Canada",  data:ca, css:"#8a8a8a", fmt:v=>v.toFixed(1), visible:()=>step>=3}
+  ]);
+
+  const reach = [new Date(2020,0,1), new Date(2023,0,1), new Date(2026,9,1), new Date(2026,9,1)];
+  return s => {
+    step = s;
+    curtain.transition().duration(1300).ease(d3.easeCubicInOut).attr("width", x(reach[s]));
+    caPath.transition().duration(700).attr("opacity", s>=3?1:0);
+    notes.forEach(n=>n.node.classed("show", n.s<=s));
+  };
+}
+
+/* =====================================================================
+   PANEL 3 — people icons: 1 in 9 (2019) becomes 1 in 6 (2026)
+   ===================================================================== */
+function chartYouth(el){
+  const W=860, H=300;
+  const {svg} = frame(el, "Out of 18 young Ontarians looking for work, how many can't find it",
+    "Ages 15 to 24, seasonally adjusted",
+    "Source: Statistics Canada, table 14-10-0287-01.");
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+  const label = svg.append("text").attr("x",W/2).attr("y",H-14).attr("text-anchor","middle").attr("font-size",28).attr("font-weight",900).attr("fill","var(--ink)");
+  const person = g => {               // simple person: head + shoulders
+    g.append("circle").attr("cx",0).attr("cy",-62).attr("r",17);
+    g.append("path").attr("d","M-26,0 L-26,-26 Q-26,-40 -12,-40 L12,-40 Q26,-40 26,-26 L26,0 Z");
+  };
+  const layer = svg.append("g");
+  function draw(n, nBlue, caption){
+    const gap = Math.min(86, (W-40)/n), x0 = W/2 - gap*(n-1)/2, k = Math.min(1, gap/62);   // shrink icons when there are many
+    const sel = layer.selectAll("g.p").data(d3.range(n), d=>d);
+    sel.exit().transition().duration(500).style("opacity",0).remove();
+    const enter = sel.enter().append("g").attr("class","p").style("opacity",0)
+      .attr("transform",d=>`translate(${x0+d*gap},190) scale(${k})`);
+    enter.each(function(){ person(d3.select(this)); });
+    enter.merge(sel).transition().duration(800).style("opacity",1)
+      .attr("transform",d=>`translate(${x0+d*gap},190) scale(${k})`)
+      .attr("fill",d=> d>=n-nBlue ? "var(--alice)" : "#d6d6d6");      // same 18 people both years; only the colour changes
+    label.text(caption);
+  }
+  return s => draw(18, s===0 ? 2 : 3, s===0 ? "2019: about 1 in 9" : "2026: about 1 in 6");
+}
+
+/* =====================================================================
+   PANEL 4 — HORIZONTAL scroll: three waffles slide sideways
+   ===================================================================== */
+function buildAdoption(){
+  const years = [
+    {y:"2024", n:6,  prev:0,  t:"In 2024, <strong>6 in every 100</strong> Canadian businesses used AI to make products or deliver services."},
+    {y:"2025", n:12, prev:6,  t:"A year later: <strong>12</strong>."},
+    {y:"2026", n:19, prev:12, t:"In 2026: <strong>19</strong>, more than three times as many as two years before. Is this new coworker the reason Alice can't get in?"}
+  ];
+  const track = d3.select("#hs-track");
+  years.forEach(Y=>{
+    const p = track.append("div").attr("class","hs-panel");
+    const size=26, gap=5, side=10*size+9*gap;
+    const svg = p.append("div").append("svg").attr("viewBox",`0 0 ${side} ${side}`).style("width","min(360px,70vw)");
+    svg.selectAll("rect").data(d3.range(100)).join("rect")
+      .attr("x",i=>(i%10)*(size+gap)).attr("y",i=>Math.floor(i/10)*(size+gap)).attr("width",size).attr("height",size).attr("rx",2)
+      .attr("fill",i=> i<Y.prev ? "#9aa5b4" : i<Y.n ? "var(--ink)" : "var(--empty)");   // AI = neutral ink; blue is reserved for Alice
+    const txt = p.append("div").attr("class","hs-text");
+    txt.append("span").attr("class","geo").html("<b>Canada</b>");
+    txt.append("p").attr("class","hs-year").text(Y.y);
+    txt.append("p").html(Y.t);
+    txt.append("p").attr("class","c-source").text("Each square = 1 business in 100. Source: Statistics Canada, 11-621-M (2026).");
+  });
+
+  const sec = document.getElementById("adoption"), trackEl = document.getElementById("hs-track");
+  const dots = document.querySelectorAll("#hs-dots i");
+  const smooth = t => t*t*(3-2*t);
+  function onScroll(){
+    const r = sec.getBoundingClientRect(), total = sec.offsetHeight - innerHeight;
+    const p = Math.min(1, Math.max(0, -r.top/total));
+    const pos = p*(years.length-1), i = Math.floor(pos), f = pos - i;
+    const eased = Math.min(years.length-1, i + smooth(Math.min(1, Math.max(0,(f-.3)/.4))));   // rests on each panel
+    trackEl.style.transform = `translateX(${-eased*trackEl.parentElement.clientWidth}px)`;
+    dots.forEach((d,k)=>d.classList.toggle("on", Math.round(eased)===k));
+  }
+  addEventListener("scroll", onScroll, {passive:true}); addEventListener("resize", onScroll); onScroll();
+}
+
+/* =====================================================================
+   PANELS 5–6 — ZOOM: start zoomed in on "after ChatGPT", then zoom out
+   ===================================================================== */
+function chartReveal(el){
+  const W=860, H=470, m={top:20,right:170,bottom:34,left:8};
+  const {wrap, svg} = frame(el, "Hiring rate for young workers in Canada, ages 15 to 29",
+    geo(["Canada"],0)+"New hires as a share of employees, six-month average. Alice, 24, is in this age group.",
+    "Source: Mehdi and Frenette (2026), Statistics Canada, Labour Force Survey.");
+  // reader-controlled zoom buttons (appear on the last step)
+  const tog = wrap.insert("div","svg").attr("class","toggle");
+  const bIn  = tog.append("button").text("Since ChatGPT");
+  const bOut = tog.append("button").text("Since 2019");
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+
+  const code = monthly(HIRE.coding), lowx = monthly(HIRE.untouched);
+  const GPT = new Date(2022,10,1), END = code.at(-1).date, START = code[0].date;
+  const x = d3.scaleTime().domain([GPT, END]).range([m.left, W-m.right]);
+  const y = d3.scaleLinear().domain([0,6]).range([H-m.bottom, m.top]);          // FIXED from step 0
+
+  drawGrid(svg, y, [0,1,2,3,4,5,6], m, W, "6%");
+  const xAxis = svg.append("g").attr("class","axis").attr("transform",`translate(0,${H-m.bottom})`);
+  svg.append("clipPath").attr("id","cp-rev").append("rect").attr("x",m.left).attr("y",0).attr("width",W-m.left-m.right).attr("height",H);
+  const g = svg.append("g").attr("clip-path","url(#cp-rev)");
+  const line = d3.line().x(d=>x(d.date)).y(d=>y(d.v)).curve(d3.curveMonotoneX);
+
+  const gptLine = g.append("line").attr("y1",m.top).attr("y2",y(0)).attr("stroke","var(--ink)").attr("stroke-dasharray","3,4");
+  const gptText = g.append("text").attr("y",m.top+44).attr("font-size",14).attr("fill","var(--ink)").text("ChatGPT released");
+  const lowPath  = g.append("path").datum(lowx).attr("fill","none").attr("stroke","var(--context-dark)").attr("stroke-width",2.5).attr("opacity",0);
+  const codePath = g.append("path").datum(code).attr("fill","none").attr("stroke","var(--alice)").attr("stroke-width",3);
+
+  // direct labels at the line ends (no legend)
+  svg.append("text").attr("class","lbl").attr("fill","var(--alice)").attr("x",W-m.right+10).attr("y",y(1.9)+4).text("Coding-intensive jobs");
+  const lowLbl = svg.append("text").attr("class","lbl anno").attr("fill","var(--context-dark)").attr("x",W-m.right+10).attr("y",y(3.3)+4).text("Jobs AI can barely touch");
+  const a0 = svg.append("text").attr("class","lbl anno").attr("fill","var(--alice)");
+  const a1 = svg.append("text").attr("class","lbl anno").attr("fill","var(--alice)").attr("text-anchor","middle");
+  const a2 = svg.append("text").attr("class","lbl anno").attr("fill","var(--ink)");
+
+  function render(dur){
+    xAxis.transition().duration(dur).call(d3.axisBottom(x).ticks(d3.timeYear.every(1)).tickFormat(d3.timeFormat("%Y")).tickSize(5)).call(g=>g.select(".domain").remove());
+    codePath.transition().duration(dur).attr("d",line);
+    lowPath.transition().duration(dur).attr("d",line);
+    gptLine.transition().duration(dur).attr("x1",x(GPT)).attr("x2",x(GPT));
+    gptText.transition().duration(dur).attr("x",x(GPT)+6);
+    a0.transition().duration(dur).attr("x",x(new Date(2023,1,1))).attr("y",y(3.4)).text("2.5% → 1.9%");
+    a1.transition().duration(dur).attr("x",x(new Date(2021,10,1))).attr("y",y(5.8)-12).text("2021 boom: 5.8%");
+    a2.transition().duration(dur).attr("x",x(new Date(2019,1,1))).attr("y",y(5.4)).text("Both down about 19% since 2019");
+  }
+  function zoom(out, dur=1400){
+    x.domain(out ? [START, END] : [GPT, END]); render(dur);
+    bIn.classed("on",!out); bOut.classed("on",out);
+  }
+  bIn.on("click",()=>zoom(false,900)); bOut.on("click",()=>zoom(true,900));
+  render(0);
+
+  let step = -1;
+  addHover(svg, ()=>x, y, m, W, H, [
+    {name:"Coding-intensive", data:code, css:"#0a66c2", fmt:v=>v.toFixed(1)+"%", visible:()=>true},
+    {name:"AI can barely touch", data:lowx, css:"#8a8a8a", fmt:v=>v.toFixed(1)+"%", visible:()=>step>=2}
+  ]);
+
+  return s => {
+    if(s===step) return;
+    step = s;
+    zoom(s>=1);
+    a0.classed("show", s===0);
+    a1.classed("show", s>=1);
+    lowPath.transition().duration(800).attr("opacity", s>=2?1:0);
+    lowLbl.classed("show", s>=2); a2.classed("show", s>=2);
+    tog.classed("show", s>=2);
+  };
+}
+
+/* =====================================================================
+   PANEL 7 — the door. One idea per step, almost no words on the picture:
+   step 0  grey arrow OUT stays thick            (not pushed out faster)
+   step 1  blue arrow IN narrows, line outside grows, Alice joins it
+   step 2  two bars on one scale: 68% trained insiders (inside side) vs 33% hired new (outside side)
+   ===================================================================== */
+function chartDoor(el){
+  const W=860, H=540;
+  const {svg} = frame(el, "Who gets through the door",
+    geo(["Canada"],0)+"Jobs highly exposed to AI",
+    "Illustration based on Bank of Canada (2026) and Statistics Canada (2026). Not drawn to scale.");
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+  const defs = svg.append("defs");
+  [["ah-grey","var(--context-dark)"],["ah-blue","var(--alice)"]].forEach(([id,c])=>
+    defs.append("marker").attr("id",id).attr("viewBox","0 0 10 10").attr("refX",5).attr("refY",5)
+      .attr("markerWidth",3).attr("markerHeight",3).attr("orient","auto")
+      .append("path").attr("d","M0,0 L10,5 L0,10 Z").attr("fill",c));
+
+  const DX=430, DY=90, DW=86, DH=250;
+  svg.append("text").attr("x",200).attr("y",44).attr("text-anchor","middle").attr("class","lbl").attr("fill","var(--muted)").text("INSIDE · has a job");
+  svg.append("text").attr("x",680).attr("y",44).attr("text-anchor","middle").attr("class","lbl").attr("fill","var(--muted)").text("OUTSIDE · looking");
+  svg.append("line").attr("x1",DX-DW/2).attr("x2",DX-DW/2).attr("y1",20).attr("y2",H-20).attr("stroke","var(--ink)").attr("stroke-width",3);
+  svg.append("rect").attr("x",DX-DW/2).attr("y",DY).attr("width",DW).attr("height",DH).attr("fill","#fff").attr("stroke","var(--ink)").attr("stroke-width",3);
+  svg.append("circle").attr("cx",DX+DW/2-16).attr("cy",DY+DH/2).attr("r",5).attr("fill","var(--ink)");
+
+  // 100 people inside (10 x 10). In step 2, 68 of them light up = "trained by their employer"
+  const inside = svg.append("g").selectAll("circle").data(d3.range(100)).join("circle")
+    .attr("cx",i=>78+(i%10)*28).attr("cy",i=>92+Math.floor(i/10)*26).attr("r",8).attr("fill","#d6d6d6");
+
+  // arrows: OUT (grey, upper) and IN (blue, lower), labels = one word each
+  const out = svg.append("g");
+  out.append("line").attr("x1",360).attr("x2",560).attr("y1",150).attr("y2",150).attr("stroke","var(--context-dark)").attr("stroke-width",14).attr("marker-end","url(#ah-grey)");
+  out.append("text").attr("x",600).attr("y",156).attr("class","lbl").attr("fill","var(--context-dark)").text("Out: no faster");
+
+  const inn = svg.append("g").attr("class","anno");
+  const inLine = inn.append("line").attr("x1",560).attr("x2",360).attr("y1",280).attr("y2",280).attr("stroke","var(--alice)").attr("stroke-width",14).attr("marker-end","url(#ah-blue)");
+  const inLbl = inn.append("text").attr("x",600).attr("y",286).attr("class","lbl").attr("fill","var(--alice)").text("In");
+
+  // the line outside
+  const queue = svg.append("g");
+  const qPos = i => ({x:600+(i%7)*32, y:330+Math.floor(i/7)*28});
+  function setQueue(n){
+    const sel = queue.selectAll("circle").data(d3.range(n), d=>d);
+    sel.exit().transition().duration(400).attr("r",0).remove();
+    sel.enter().append("circle").attr("cx",W+40).attr("cy",d=>qPos(d).y).attr("r",9)
+      .attr("fill",d=> d===0 ? "var(--alice)" : "#bdbdbd")
+      .merge(sel).transition().duration(900).delay(d=>d*25).attr("cx",d=>qPos(d).x).attr("cy",d=>qPos(d).y);
+  }
+  const aliceLbl = svg.append("text").attr("class","lbl anno").attr("x",qPos(0).x-16).attr("y",qPos(0).y+6).attr("text-anchor","end").attr("fill","var(--alice)").text("Alice");
+
+  // step 2: two bars on the SAME scale, each placed on the side it belongs to
+  // (share of large AI-using businesses; bars, not people, so the dots are not mislabelled)
+  const k = 2.6;                                   // px per percentage point
+  const bars = [
+    {x:70,  y:400, v:68, c:"var(--context-dark)", tc:"var(--ink)",   t:"trained staff already inside"},
+    {x:600, y:470, v:33, c:"var(--alice)",        tc:"var(--alice)", t:"hired new people with AI skills"}
+  ];
+  const barG = bars.map(d=>{
+    const g = svg.append("g").attr("class","anno");
+    g.append("rect").attr("x",d.x).attr("y",d.y).attr("height",14).attr("width",100*k).attr("fill","var(--empty)");
+    g.append("rect").attr("class","fill").attr("x",d.x).attr("y",d.y).attr("height",14).attr("width",0).attr("fill",d.c);
+    g.append("text").attr("x",d.x).attr("y",d.y-12).attr("font-size",34).attr("font-weight",900).attr("fill",d.tc).text(d.v+"%");
+    g.append("text").attr("x",d.x).attr("y",d.y+34).attr("font-size",16).attr("fill","var(--muted)").text(d.t);
+    return {g,d};
+  });
+  svg.append("text").attr("class","anno").attr("id","bar-note").attr("x",70).attr("y",H-14).attr("font-size",13).attr("fill","var(--muted)")
+    .text("% of large AI-using firms, 2026");
+
+  return s => {
+    inn.classed("show", s>=1);
+    inLine.transition().duration(1200).attr("stroke-width", s>=1 ? 4 : 14);
+    inLbl.text(s>=1 ? "In: slower" : "In");
+    aliceLbl.classed("show", s>=1);
+    setQueue(s===0 ? 0 : 22);
+    barG.forEach(({g,d}) => { g.classed("show", s>=2); g.select(".fill").transition().duration(900).attr("width", s>=2 ? d.v*k : 0); });
+    svg.select("#bar-note").classed("show", s>=2);
+  };
+}
+
+/* =====================================================================
+   PANEL 8 — three doors. 100 dots = 100 workers, sorted behind 3 doors.
+   step 0  all workers           29 / 31 / 40   Alice waits at door 2
+   step 1  graduate degree       58 / 32 / 10   door 1 turns gold (hope)
+   step 2  AI use behind door 1: under 25 = 39%, 25 to 54 = 57%; Alice walks to door 1
+   Data: Mehdi & Morissette (2024), Chart 4 (May 2021); The Daily, July 30, 2026
+   ===================================================================== */
+function chartDoors(el){
+  const W=860, H=600;
+  const {svg} = frame(el, "Three doors",
+    geo(["Canada"],0)+"Out of every 100 workers, how many work behind each door (potential AI exposure, 2021)",
+    "Sources: Statistics Canada, 11F0019M (2024), May 2021 data; Mehdi and Frenette (2026); The Daily, July 30, 2026.");
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+
+  const doors = [
+    {cx:150, name:"AI is a helper"},
+    {cx:430, name:"AI might replace"},
+    {cx:710, name:"AI barely touches"}
+  ];
+  const DW=92, DY=70, DH=130;
+  const gDoor = doors.map((d,i)=>{
+    const g = svg.append("g");
+    g.append("text").attr("x",d.cx).attr("y",DY-16).attr("text-anchor","middle").attr("class","lbl").attr("fill","var(--ink)").text(d.name);
+    const r = g.append("rect").attr("x",d.cx-DW/2).attr("y",DY).attr("width",DW).attr("height",DH).attr("fill","#fff").attr("stroke","var(--ink)").attr("stroke-width",3);
+    g.append("circle").attr("cx",d.cx+DW/2-14).attr("cy",DY+DH/2+22).attr("r",4).attr("fill","var(--ink)");
+    const n = g.append("text").attr("x",d.cx).attr("y",DY+DH/2+12).attr("text-anchor","middle").attr("font-size",40).attr("font-weight",900).attr("fill","var(--ink)");
+    return {r, n};
+  });
+  const groupLbl = svg.append("text").attr("x",20).attr("y",24).attr("font-size",18).attr("font-weight",900).attr("fill","var(--ink)");
+
+  // 100 dots, 6 per row under each door
+  const dots = svg.append("g").selectAll("circle").data(d3.range(100)).join("circle").attr("r",6).attr("fill","#c9c9c9")
+    .attr("cx",W/2).attr("cy",H-40);
+  function place(split, goldFirst){
+    const bounds = [split[0], split[0]+split[1]];
+    dots.transition("pos").duration(1100).delay(i=>i*6)
+      .attr("cx",i=>{ const g = i<bounds[0]?0 : i<bounds[1]?1 : 2; const j = i - [0,bounds[0],bounds[1]][g]; return doors[g].cx - 40 + (j%6)*16; })
+      .attr("cy",i=>{ const g = i<bounds[0]?0 : i<bounds[1]?1 : 2; const j = i - [0,bounds[0],bounds[1]][g]; return DY+DH+24 + Math.floor(j/6)*16; })
+      .attr("fill",i=> goldFirst && i<bounds[0] ? "var(--hope)" : "#c9c9c9");
+    gDoor.forEach((g,k)=>g.n.text(split[k]));
+  }
+
+  // Alice
+  const alice = svg.append("g").attr("class","anno");
+  alice.append("circle").attr("r",10).attr("fill","var(--alice)").attr("stroke","#fff").attr("stroke-width",2);
+  alice.append("text").attr("y",-16).attr("text-anchor","middle").attr("class","lbl").attr("fill","var(--alice)").text("Alice");
+  const AOFF = 28;   // Alice stands clear of the door frame so her label never touches it
+  const path = svg.append("path").attr("class","anno").attr("fill","none").attr("stroke","var(--alice)").attr("stroke-width",2).attr("stroke-dasharray","4,5")
+    .attr("d",`M${doors[1].cx-DW/2-AOFF},${DY+DH/2} C${330},${DY-10} ${250},${DY-10} ${doors[0].cx+DW/2+AOFF},${DY+DH/2}`);
+
+  // AI-use bars (step 2), same scale, below door 1
+  const k = 3.2, BY = 490;
+  const use = svg.append("g").attr("class","anno");
+  use.append("text").attr("x",40).attr("y",BY-22).attr("font-size",16).attr("font-weight",700).attr("fill","var(--ink)").text("Behind the first door, who uses generative AI at work?");
+  [{t:"Ages 15 to 24", v:39.1, c:"var(--alice)"},{t:"Ages 25 to 54", v:56.9, c:"var(--hope)"}].forEach((d,i)=>{
+    const y = BY + i*44;
+    use.append("text").attr("x",40).attr("y",y+16).attr("font-size",16).attr("fill","var(--muted)").text(d.t);
+    use.append("rect").attr("x",160).attr("y",y).attr("height",22).attr("width",100*k).attr("fill","var(--empty)");
+    use.append("rect").attr("class","ub").attr("x",160).attr("y",y).attr("height",22).attr("width",0).attr("fill",d.c).datum(d.v);
+    use.append("text").attr("x",160+100*k+12).attr("y",y+17).attr("font-size",20).attr("font-weight",900)
+      .attr("fill", i===0 ? "var(--alice)" : "var(--hope-text)").text(Math.round(d.v)+"%");
+  });
+
+  // step 2 evidence: youth (15-29) hiring rate, 2019 average vs Jan-Aug 2026 average (Mehdi & Frenette 2026)
+  const change = [{v:"−3%", c:"var(--hope-text)"},{v:"−3%", c:"var(--ink)"},{v:"−19%", c:"var(--ink)"}];
+  // evidence sits on its own white panel, so it never overlaps the dots behind it
+  const badges = svg.append("g").attr("class","anno");
+  badges.append("rect").attr("x",0).attr("y",DY+DH+14).attr("width",W).attr("height",200).attr("fill","#fff");
+  badges.append("text").attr("x",20).attr("y",DY+DH+40).attr("font-size",16).attr("font-weight",700)
+    .attr("fill","var(--ink)").text("Hiring of young workers, 2026 vs. 2019");
+  change.forEach((d,i)=>{
+    const g = badges.append("g").attr("transform",`translate(${doors[i].cx},${DY+DH+86})`);
+    g.append("rect").attr("x",-52).attr("y",-30).attr("width",104).attr("height",48).attr("rx",24).attr("fill","#fff").attr("stroke","var(--rule)");
+    g.append("text").attr("text-anchor","middle").attr("y",6).attr("font-size",28).attr("font-weight",900).attr("fill",d.c).text(d.v);
+  });
+  // step 3: Alice's own corner of door 2
+  const coding = svg.append("g").attr("class","anno").attr("transform",`translate(${doors[1].cx},${DY+DH+134})`);
+  coding.append("text").attr("text-anchor","middle").attr("font-size",16).attr("font-weight",700).attr("fill","var(--alice)").text("Coding-intensive jobs: −19%");
+
+  let step=-1;
+  return s => {
+    if(s===step) return; step=s;
+    if(s===0){ groupLbl.text("All workers"); place([29,31,40], false); }
+    else     { groupLbl.text("Workers with a graduate degree"); place([58,32,10], true); }
+    gDoor[0].r.transition().duration(700).attr("fill", s>=1 ? "var(--hope-light)" : "#fff").attr("stroke", s>=1 ? "var(--hope)" : "var(--ink)");
+    gDoor[0].n.transition().duration(700).attr("fill", s>=1 ? "var(--hope-text)" : "var(--ink)");
+    alice.classed("show", true);
+    const at = s>=4 ? doors[0].cx+DW/2+AOFF : doors[1].cx-DW/2-AOFF;
+    alice.transition().duration(1400).ease(d3.easeCubicInOut).attr("transform",`translate(${at},${DY+DH/2})`);
+    path.classed("show", s>=1);
+    // from step 2 the dots step back so the evidence takes focus
+    dots.transition("fade").duration(600).attr("opacity", s>=2 ? 0.25 : 1);
+    badges.classed("show", s>=2);
+    coding.classed("show", s===3);
+    use.classed("show", s>=4);
+    use.selectAll(".ub").transition().duration(1000).attr("width", d => s>=4 ? d*k : 0);
+  };
+}
+
+/* =====================================================================
+   MAP — Leaflet basemap + circles. Step 0: Ontario; step 1: fly to the GTA;
+   step 2: show rings for Nov 2022. Scroll-wheel zoom is off so the page scrolls.
+   ===================================================================== */
+function chartMap(){
+  if(typeof L === "undefined"){ document.getElementById("map").innerHTML = "<p style='padding:20px'>Map needs an internet connection.</p>"; return ()=>{}; }
+  const CITIES = [   // name, lat, lon, 2019 average, latest 12 months (Nov 2025–Oct 2026); ages 15–24, table 14-10-0458-01
+    ["Toronto",43.70,-79.42,12.2,15.4],["Oshawa",43.90,-78.86,12.0,20.9],["Hamilton",43.26,-79.87,9.4,14.6],
+    ["Ottawa",45.42,-75.70,11.1,15.2],["Kitchener-Waterloo",43.45,-80.49,10.2,19.9],["London",42.98,-81.25,12.0,18.4],
+    ["St. Catharines-Niagara",43.16,-79.24,12.0,11.6],["Windsor",42.31,-83.04,11.4,17.4],["Barrie",44.39,-79.69,14.2,15.1]
+  ];
+  const map = L.map("map",{zoomControl:true, scrollWheelZoom:false, attributionControl:true, zoomSnap:0.25})
+              .fitBounds([[41.9,-83.5],[46.2,-74.8]]);
+  if(map.attributionControl && map.attributionControl.setPrefix) map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');   // plain text credit, no icon
+  const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+  const base = L.tileLayer(esri+"World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    {attribution:"Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors", maxZoom:16}).addTo(map);
+  L.tileLayer(esri+"World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom:16}).addTo(map);
+  let fails = 0;   // if the Esri tiles are blocked, switch to OpenStreetMap
+  base.on("tileerror", () => { if(++fails === 4){ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {attribution:"© OpenStreetMap contributors", maxZoom:16}).addTo(map); } });
+  const r = v => Math.sqrt(v)*5.5;               // area proportional to the rate
+  const blue = getComputedStyle(document.documentElement).getPropertyValue("--alice").trim();
+  const items = CITIES.map(([n,lat,lon,then,now])=>{
+    const key = n==="Toronto"||n==="Oshawa";
+    const isTO = n==="Toronto";   // blue only for Alice's city; every other city in neutral ink
+    const dot  = L.circleMarker([lat,lon],{radius:r(now),color:"#fff",weight:1,fillColor: isTO ? blue : "#14233a",fillOpacity: isTO ? 0.9 : 0.55}).addTo(map)
+      .bindTooltip(`<b>${n}</b><br>Latest 12 months: ${now}%<br>2019: ${then}%`,{direction:"top"});
+    // ring drawn AFTER the dot so it sits on top; not clickable, so hovering still reaches the dot
+    const ring = L.circleMarker([lat,lon],{radius:r(then),color:"#ffffff",weight:2.5,fill:false,opacity:0,dashArray:"4,3",interactive:false}).addTo(map);
+    const lbl = L.tooltip({permanent:true,direction:"right",className:"city-lbl",offset:[r(now)+2,0]})
+      .setLatLng([lat,lon]).setContent(`${n} ${now}%`);
+    return {n,ring,dot,lbl,key};
+  });
+  // which cities get a name label at each step
+  const LABELS = [
+    ["Toronto","Oshawa","Kitchener-Waterloo","London","Windsor","Ottawa"],
+    ["Toronto","Oshawa","Kitchener-Waterloo","London","Windsor","Ottawa"],
+    ["Toronto","Oshawa","Hamilton","Barrie","St. Catharines-Niagara"]
+  ];
+  let step=-1;
+  return s => {
+    if(s===step) return; step=s;
+    if(s<2) map.flyToBounds([[41.9,-83.5],[46.2,-74.8]],{duration:1.2});
+    else    map.flyTo([43.72,-79.25], 8.6, {duration:1.4});
+    items.forEach(it=>{
+      it.ring.setStyle({opacity: s>=1 ? 0.95 : 0});
+      if(it.ring.bringToFront) it.ring.bringToFront();   // keep rings above every filled circle
+      if(LABELS[s].includes(it.n)) it.lbl.addTo(map); else it.lbl.remove();
+    });
+    setTimeout(()=>map.invalidateSize(),50);
+  };
+}
+
+/* =====================================================================
+   ONE OF MANY — Alice (one dot) becomes 424 dots (Canada, 1 dot = 1,000
+   unemployed young people); Ontario's 193 dots light up.
+   ===================================================================== */
+function chartMany(el){
+  const W=860, H=520;
+  const {svg} = frame(el, "Young people who want a job and can't find one",
+    geo(["Canada","Ontario"],1)+"Ages 15 to 24, October 2026. Each dot = 1,000 people",
+    "Source: Statistics Canada, table 14-10-0287-01 (seasonally adjusted).");
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+  const N=424, ON=193, cols=29, gap=26, x0=(W-(cols-1)*gap)/2, y0=40;
+  const pos = i => ({x:x0+(i%cols)*gap, y:y0+Math.floor(i/cols)*gap});
+  const dots = svg.append("g").selectAll("circle").data(d3.range(N)).join("circle")
+    .attr("cx",W/2).attr("cy",H/2).attr("r",0).attr("fill","#c8d0db");
+  const alice = svg.append("circle").attr("cx",W/2).attr("cy",H/2).attr("r",34).attr("fill","var(--alice)");
+  const aLbl = svg.append("text").attr("x",W/2).attr("y",H/2+70).attr("text-anchor","middle").attr("class","lbl").attr("font-size",22).attr("fill","var(--alice)").text("Alice");
+  const total = svg.append("text").attr("class","anno").attr("x",W-20).attr("y",H-14).attr("text-anchor","end").attr("font-size",28).attr("font-weight",900).attr("fill","var(--ink)");
+  let step=-1;
+  return s => {
+    if(s===step) return; step=s;
+    const spread = s>=1;
+    alice.transition().duration(900).attr("r", spread?9:34).attr("cx", spread?pos(0).x:W/2).attr("cy", spread?pos(0).y:H/2);
+    aLbl.transition().duration(900).attr("x", spread?pos(0).x-14:W/2).attr("y", spread?pos(0).y+5:H/2+70).attr("text-anchor", spread?"end":"middle").attr("font-size", spread?15:22);
+    dots.transition().duration(900).delay(i=> spread ? i*2 : 0)
+      .attr("cx",i=> spread?pos(i).x:W/2).attr("cy",i=> spread?pos(i).y:H/2).attr("r", (d,i)=> spread && i>0 ? 8 : 0)
+      .attr("fill",i=> s>=2 && i<ON ? "var(--ink)" : "#c8d0db");      // Ontario in ink; blue is only Alice
+    total.classed("show", s>=1).text(s>=2 ? "Ontario: 192,600 of 424,100" : "Canada: 424,100");
+  };
+}
+
+/* =====================================================================
+   COUNTRY → PROVINCE → CITY — youth unemployment, 2019 vs latest 12 months
+   ===================================================================== */
+function chartFunnel(el){
+  const W=860, H=470, m={top:30,right:230,bottom:40,left:230};
+  const {svg} = frame(el, "Unemployment rate, ages 15 to 24",
+    geo(["Canada","Ontario","Toronto"],2)+"2019 average vs. latest 12 months (Nov. 2025–Oct. 2026)",
+    "Sources: Statistics Canada, tables 14-10-0287-01 (Canada, Ontario) and 14-10-0458-01 (Toronto).");
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+  const D = [
+    {n:"Canada",  a:10.8, b:13.3, c:"var(--context-dark)", s:0},
+    {n:"Ontario", a:11.8, b:15.5, c:"var(--ink)",          s:1},
+    {n:"Toronto", a:12.2, b:15.4, c:"var(--alice)",        s:2}
+  ];
+  const y = d3.scaleLinear().domain([8,18]).range([H-m.bottom, m.top]);
+  const xa = m.left, xb = W-m.right;
+  [xa,xb].forEach((x,i)=>{
+    svg.append("line").attr("x1",x).attr("x2",x).attr("y1",m.top-10).attr("y2",H-m.bottom).attr("stroke","var(--rule)");
+    svg.append("text").attr("x",x).attr("y",H-12).attr("text-anchor","middle").attr("font-size",16).attr("font-weight",700).attr("fill","var(--muted)").text(i?"Latest 12 months":"2019");
+  });
+  const rows = D.map(d=>{
+    const g = svg.append("g").attr("class","anno");
+    g.append("line").attr("x1",xa).attr("x2",xb).attr("y1",y(d.a)).attr("y2",y(d.b)).attr("stroke",d.c).attr("stroke-width", d.s===2?4:2.5);
+    g.append("circle").attr("cx",xa).attr("cy",y(d.a)).attr("r",6).attr("fill",d.c);
+    g.append("circle").attr("cx",xb).attr("cy",y(d.b)).attr("r",6).attr("fill",d.c);
+    // labels: left side shows the name + 2019, right side the latest value (offset so close values don't collide)
+    const dyA = {Canada:12, Ontario:0, Toronto:-12}[d.n], dyB = {Canada:5, Ontario:-6, Toronto:16}[d.n];
+    g.append("text").attr("x",xa-12).attr("y",y(d.a)+dyA+5).attr("text-anchor","end").attr("class","lbl").attr("fill",d.c).text(`${d.n} ${d.a}%`);
+    g.append("text").attr("x",xb+12).attr("y",y(d.b)+dyB+5).attr("class","lbl").attr("fill",d.c).text(`${d.n} ${d.b}%`);
+    if(d.n==="Toronto") g.append("text").attr("x",xb+12).attr("y",y(d.b)+dyB+25).attr("font-size",14).attr("font-weight",700).attr("fill",d.c).text("Alice's city");
+    return {g, s:d.s};
+  });
+  let step=-1;
+  return s => { if(s===step) return; step=s; rows.forEach(r=>r.g.classed("show", r.s<=s)); };
+}
+
+/* =====================================================================
+   SCROLL ENGINE — when a step reaches the middle of the screen,
+   call that section's chart with the step number.
+   ===================================================================== */
+const charts = {
+  competition: chartCompetition(document.getElementById("chart-competition")),
+  reveal:      chartReveal(document.getElementById("chart-reveal")),
+  door:        chartDoor(document.getElementById("chart-door")),
+  doors:       chartDoors(document.getElementById("chart-doors")),
+  many:        chartMany(document.getElementById("chart-many")),
+  funnel:      chartFunnel(document.getElementById("chart-funnel")),
+  where:       chartMap()
+};
+buildAdoption();
+Object.values(charts).forEach(fn => fn(0));          // first state, so nothing is blank
+
+const io = new IntersectionObserver(entries => entries.forEach(e => {
+  if(!e.isIntersecting) return;
+  const fn = charts[e.target.closest(".scrolly").id];
+  if(fn) fn(+e.target.dataset.step);
+}), {rootMargin:"-50% 0px -50% 0px"});
+document.querySelectorAll(".scrolly .step").forEach(s => io.observe(s));
+
+// Top navigation: reading-progress bar + highlight the section in view
+const navLinks = [...document.querySelectorAll(".topnav a.sec")];
+addEventListener("scroll", () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  document.getElementById("progress").style.width = (100*scrollY/max) + "%";
+  let current = null;
+  navLinks.forEach(a => { const t = document.querySelector(a.getAttribute("href")); if(t && t.getBoundingClientRect().top < innerHeight*0.5) current = a; });
+  navLinks.forEach(a => a.classList.toggle("on", a===current));
+}, {passive:true});
+document.querySelectorAll(".topnav ul a").forEach(a => a.addEventListener("click", () => document.querySelector(".topnav ul").classList.remove("open")));
+
+// Panel 9: the AI line in the job posting lights up gold when it comes into view
+new IntersectionObserver(([e]) => { if(e.isIntersecting) document.getElementById("job-ai").classList.add("lit"); }, {threshold:1})
+  .observe(document.getElementById("job-ai"));
+
+// Real voices: each clipping fades up as it enters the screen
+const vObs = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting) e.target.classList.add("in"); }), {threshold:0.25});
+document.querySelectorAll(".voice").forEach(v => vObs.observe(v));
+
+// Panel 1: the email fades once the reader scrolls past it
+new IntersectionObserver(([e]) => {
+  document.getElementById("mail").classList.toggle("dim", !e.isIntersecting && e.boundingClientRect.top < 0);
+}).observe(document.getElementById("mail"));
+</script>
+</body>
+</html>
